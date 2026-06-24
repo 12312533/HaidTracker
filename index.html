@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bebeee's Flow Tracker 🌸✨</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com/css2">
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        pastel: { pink: '#FFE5EC', rose: '#FFB3C6', darkpink: '#FF8FAB', softpurple: '#E8DFF5', cream: '#FCE1E4' },
+                        darkmode: { bg: '#1A0F1A', card: '#2D182A', text: '#FFD1DC' }
+                    },
+                    fontFamily: {
+                        cute: ['"Baloo 2"', 'cursive'],
+                        sans: ['Nunito', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Keyframes & Soft Glassmorphism */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.65);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 2px solid rgba(255, 255, 255, 0.8);
+            box-shadow: 0 12px 35px 0 rgba(255, 179, 198, 0.25);
+        }
+        .dark .glass-card {
+            background: rgba(45, 24, 42, 0.75);
+            border-color: rgba(255, 143, 171, 0.15);
+            box-shadow: 0 12px 35px 0 rgba(0, 0, 0, 0.6);
+        }
+
+        /* Falling Petals Animation */
+        @keyframes fall {
+            0% { transform: translateY(-10vh) rotate(0deg) translateX(0); opacity: 0; }
+            20% { opacity: 0.8; }
+            100% { transform: translateY(110vh) rotate(360deg) translateX(20px); opacity: 0; }
+        }
+        .petal { position: absolute; pointer-events: none; z-index: 0; animation: fall linear infinite; }
+
+        /* Gentle Float */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-8px) rotate(2deg); }
+        }
+        .animate-float { animation: float 4s ease-in-out infinite; }
+
+        /* Custom Scrollbar for Timeline */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+
+<body class="bg-pastel-pink dark:bg-darkmode-bg text-gray-800 dark:text-darkmode-text transition-colors duration-500 relative overflow-x-hidden min-h-screen selection:bg-pink-300">
+
+    <div id="loading-screen" class="fixed inset-0 z-50 bg-pastel-rose dark:bg-darkmode-bg flex flex-col items-center justify-center transition-opacity duration-700">
+        <div class="text-6xl animate-bounce mb-3">🐰🌸</div>
+        <h1 class="font-cute text-2xl text-white dark:text-pink-300 tracking-wider">Menyiapkan Pelukan Hangat...</h1>
+        <div class="w-32 h-2 bg-white/40 rounded-full mt-4 overflow-hidden">
+            <div class="w-full h-full bg-white animate-pulse"></div>
+        </div>
+    </div>
+
+    <div id="petals-container" class="fixed inset-0 pointer-events-none overflow-hidden z-0"></div>
+
+    <div class="fixed top-4 right-4 z-40 flex gap-2">
+        <button onclick="toggleMusic()" id="music-btn" class="glass-card px-3 py-2 rounded-full text-sm font-bold shadow-md hover:scale-105 active:scale-95 transition flex items-center gap-1 bg-white/80 dark:bg-darkmode-card">
+            <span id="music-icon">🎵</span> <span class="hidden md:inline text-xs">BGM Off</span>
+        </button>
+        <button onclick="toggleDarkMode()" class="glass-card p-3 rounded-full shadow-md hover:scale-110 active:scale-90 transition bg-white/80 dark:bg-darkmode-card text-pink-500">
+            <i id="theme-icon" class="fas fa-moon text-lg"></i>
+        </button>
+    </div>
+
+    <main class="max-w-md mx-auto pt-10 pb-24 px-4 relative z-10">
+
+        <section class="text-center mb-8">
+            <div class="inline-block animate-float mb-1">
+                <span class="bg-white/80 dark:bg-white/10 text-pink-500 dark:text-pink-300 text-xs font-bold px-3 py-1 rounded-full uppercase tracking-widest shadow-sm">
+                    Real-Time Tracker Engine ⏳
+                </span>
+            </div>
+            <h1 class="font-cute text-4xl md:text-5xl font-extrabold text-pink-600 dark:text-pink-400 mt-1">
+                Halo Bebeee 💖
+            </h1>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1" id="hero-subtitle">Mari kita track siklus menstruasi kamu</p>
+
+            <div class="glass-card rounded-3xl p-6 mt-6 relative overflow-hidden text-left">
+                <div class="absolute -right-6 -bottom-6 w-32 h-32 bg-gradient-to-br from-pink-300/30 to-purple-300/30 rounded-full blur-xl"></div>
+                
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-pink-400">Tanggal Hari Ini</p>
+                        <h2 id="today-date-txt" class="text-xl font-extrabold font-cute text-gray-800 dark:text-white mt-0.5">Memuat...</h2>
+                    </div>
+                    <div id="status-badge" class="px-3 py-1 rounded-full text-xs font-extrabold flex items-center gap-1 shadow-sm">
+                        </div>
+                </div>
+
+                <div class="mt-6 flex items-center justify-between bg-white/40 dark:bg-black/20 p-4 rounded-2xl border border-white/50">
+                    <div class="flex items-center gap-3">
+                        <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-pink-400 to-rose-300 flex flex-col items-center justify-center text-white font-cute shadow-md">
+                            <span class="text-xs -mb-1 leading-none opacity-80">HARI</span>
+                            <span id="cycle-day-number" class="text-2xl font-black leading-none">0</span>
+                        </div>
+                        <div>
+                            <p class="text-xs text-gray-500 dark:text-gray-300">Fase Siklus Saat Ini:</p>
+                            <p id="phase-name-txt" class="text-lg font-cute font-bold text-pink-600 dark:text-pink-300 leading-tight">Memuat Fase...</p>
+                        </div>
+                    </div>
+                    <div id="hero-mascot" class="text-3xl animate-bounce">🐱</div>
+                </div>
+
+                <div class="mt-4">
+                    <div class="flex justify-between text-[10px] font-bold text-gray-400 mb-1">
+                        <span>Hari 1 (Haid)</span>
+                        <span>Ovulasi (H-14)</span>
+                        <span>Hari 28 (Siklus Berakhir)</span>
+                    </div>
+                    <div class="w-full bg-gray-200/60 dark:bg-gray-700/60 h-2.5 rounded-full overflow-hidden p-0.5">
+                        <div id="cycle-progress-bar" class="bg-gradient-to-r from-rose-400 via-pink-400 to-purple-400 h-full rounded-full transition-all duration-1000 w-0"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="warning-tips-card" class="glass-card rounded-2xl p-5 mt-4 border-l-4 border-l-amber-400 text-left hidden animate-fade-in">
+                <div class="flex items-center gap-2 mb-2 text-amber-600 dark:text-amber-400 font-cute font-bold text-base">
+                    <span>⚠️</span> <span>Tips Melancarkan & Merespon Fase Ini</span>
+                </div>
+                <p class="text-xs text-gray-600 dark:text-gray-300 mb-3">Tubuhmu sedang butuh ekstra kelembutan. Yuk lakukan 5 hal wajib ini sayang:</p>
+                <div class="grid grid-cols-2 gap-2 text-xs font-semibold text-gray-700 dark:text-pink-200">
+                    <div class="bg-white/50 dark:bg-white/5 p-2 rounded-xl flex items-center gap-2">😴 Tidur cukup 8 jam</div>
+                    <div class="bg-white/50 dark:bg-white/5 p-2 rounded-xl flex items-center gap-2">💧 Perbanyak air putih</div>
+                    <div class="bg-white/50 dark:bg-white/5 p-2 rounded-xl flex items-center gap-2">🧘‍♀️ Kurangi overthinking</div>
+                    <div class="bg-white/50 dark:bg-white/5 p-2 rounded-xl flex items-center gap-2">🥦 Banyakin serat buah</div>
+                    <div class="bg-white/50 dark:bg-white/5 p-2 rounded-xl col-span-2 flex items-center justify-center gap-2">🚶‍♀️ Stretching & Olahraga ringan</div>
+                </div>
+            </div>
+        </section>
+
+
+        <section class="mb-8">
+            <div class="flex justify-between items-end mb-3 px-1">
+                <h3 class="font-cute text-xl font-bold text-gray-800 dark:text-pink-200 flex items-center gap-2">
+                    <span>🗓️</span> Timeline Siklusmu (28 Hari)
+                </h3>
+                <span class="text-[11px] text-pink-500 font-bold animate-pulse">Geser 👉</span>
+            </div>
+
+            <div id="timeline-container" class="glass-card p-4 rounded-3xl flex gap-3 overflow-x-auto no-scrollbar scroll-smooth items-center">
+                </div>
+        </section>
+
+
+        <section class="mb-8">
+            <div class="glass-card rounded-3xl p-6 relative overflow-hidden bg-gradient-to-br from-pink-100/80 to-purple-100/80 dark:from-purple-950/40 dark:to-pink-950/40 border-2 border-pink-200 dark:border-pink-900/50">
+                <div class="absolute top-2 right-3 text-4xl opacity-10">💬</div>
+                <span class="text-xs font-extrabold uppercase tracking-widest text-purple-500 dark:text-purple-300 block mb-2">
+                    ✨ Daily Words of Comfort
+                </span>
+                <p id="daily-quote-txt" class="font-cute text-base md:text-lg font-bold text-gray-800 dark:text-pink-100 italic leading-relaxed">
+                    "Sayang, tubuhmu sedang bekerja keras hari ini. Jangan lupa istirahat ya 💖"
+                </p>
+                <div class="mt-4 flex justify-between items-center pt-3 border-t border-pink-200/60 dark:border-white/10 text-xs text-gray-500">
+                    <span id="quote-number-indicator">Quote #1 / 100</span>
+                    <button onclick="rollRandomQuote()" class="text-pink-500 font-bold hover:underline flex items-center gap-1">
+                        <span>🔄</span> Ganti Pesan
+                    </button>
+                </div>
+            </div>
+        </section>
+
+
+        <section class="mb-8">
+            <div class="px-1 mb-3">
+                <h3 class="font-cute text-xl font-bold text-gray-800 dark:text-pink-200 flex items-center gap-2">
+                    <span>🙅‍♀️</span> Pantangan Saat Haid
+                </h3>
+                <p class="text-xs text-gray-500">Klik kartu di bawah untuk tahu alasan medis lucunya!</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div onclick="toggleExplain('exp-pedas')" class="glass-card p-3.5 rounded-2xl text-center cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition">
+                    <div class="text-3xl mb-1">🌶️</div>
+                    <h4 class="font-cute font-bold text-sm text-gray-800 dark:text-pink-200">Terlalu Pedas</h4>
+                    <p id="exp-pedas" class="text-[11px] text-rose-600 dark:text-rose-300 mt-2 hidden transition-all">Bikin lambung kaget & memicu kontraksi kram perutmu makin hebat sayang.</p>
+                </div>
+                <div onclick="toggleExplain('exp-garam')" class="glass-card p-3.5 rounded-2xl text-center cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition">
+                    <div class="text-3xl mb-1">🍟</div>
+                    <h4 class="font-cute font-bold text-sm text-gray-800 dark:text-pink-200">Tinggi Garam</h4>
+                    <p id="exp-garam" class="text-[11px] text-rose-600 dark:text-rose-300 mt-2 hidden transition-all">Garam mengikat air di tubuh, bikin perutmu makin terasa kembung & begah.</p>
+                </div>
+                <div onclick="toggleExplain('exp-gula')" class="glass-card p-3.5 rounded-2xl text-center cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition">
+                    <div class="text-3xl mb-1">🧁</div>
+                    <h4 class="font-cute font-bold text-sm text-gray-800 dark:text-pink-200">Gula Berlebih</h4>
+                    <p id="exp-gula" class="text-[11px] text-rose-600 dark:text-rose-300 mt-2 hidden transition-all">Bikin gula darah loncat-loncat, pemicu utama mood swing kamu jadi meledak-ledak.</p>
+                </div>
+                <div onclick="toggleExplain('exp-kopi')" class="glass-card p-3.5 rounded-2xl text-center cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition">
+                    <div class="text-3xl mb-1">☕</div>
+                    <h4 class="font-cute font-bold text-sm text-gray-800 dark:text-pink-200">Kopi & Kafein</h4>
+                    <p id="exp-kopi" class="text-[11px] text-rose-600 dark:text-rose-300 mt-2 hidden transition-all">Kafein menyempitkan pembuluh darah, bikin aliran darah haidmu kram nyeri.</p>
+                </div>
+                <div onclick="toggleExplain('exp-soda')" class="glass-card p-3.5 rounded-2xl text-center cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition">
+                    <div class="text-3xl mb-1">🥤</div>
+                    <h4 class="font-cute font-bold text-sm text-gray-800 dark:text-pink-200">Soda & Alkohol</h4>
+                    <p id="exp-soda" class="text-[11px] text-rose-600 dark:text-rose-300 mt-2 hidden transition-all">Meningkatkan dehidrasi parah dan merusak siklus alami hormon estrogenmu.</p>
+                </div>
+                <div onclick="toggleExplain('exp-goreng')" class="glass-card p-3.5 rounded-2xl text-center cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition">
+                    <div class="text-3xl mb-1">🍗</div>
+                    <h4 class="font-cute font-bold text-sm text-gray-800 dark:text-pink-200">Gorengan / Lemak</h4>
+                    <p id="exp-goreng" class="text-[11px] text-rose-600 dark:text-rose-300 mt-2 hidden transition-all">Meningkatkan kadar estrogen buruk yang bikin payudara & sendimu makin ngilu.</p>
+                </div>
+            </div>
+        </section>
+
+
+        <section class="mb-8">
+            <div class="glass-card rounded-3xl p-6 text-center">
+                <h3 class="font-cute text-xl font-bold text-gray-800 dark:text-pink-200 mb-1">
+                    ✨ Pertolongan Pertama Mood Down
+                </h3>
+                <p class="text-xs text-gray-500 mb-4">Pilih satu aktivitas ringan ini biar hatimu agak lega:</p>
+                
+                <div class="flex flex-wrap gap-2 justify-center">
+                    <button onclick="triggerMascotReaction('Pintar! Kompres perutnya pakai botol hangat ya~')" class="bg-white/80 dark:bg-white/10 hover:bg-pink-100 text-xs font-bold px-3 py-2 rounded-xl shadow-sm border border-pink-200 flex items-center gap-1.5 transition">
+                        <span>🍫</span> Minum Cokelat Hangat
+                    </button>
+                    <button onclick="triggerMascotReaction('Putar lagu Taylor Swift favoritmu sambil merem ya~')" class="bg-white/80 dark:bg-white/10 hover:bg-pink-100 text-xs font-bold px-3 py-2 rounded-xl shadow-sm border border-pink-200 flex items-center gap-1.5 transition">
+                        <span>🎧</span> Dengerin Musik
+                    </button>
+                    <button onclick="triggerMascotReaction('Tarik napas 4 detik... tahan 4 detik... buang 6 detik... u did great!')" class="bg-white/80 dark:bg-white/10 hover:bg-pink-100 text-xs font-bold px-3 py-2 rounded-xl shadow-sm border border-pink-200 flex items-center gap-1.5 transition">
+                        <span>🧘‍♀️</span> Deep Breathing
+                    </button>
+                    <button onclick="triggerMascotReaction('Tulisin aja semua kekesalanmu di kertas lalu sobek! ✨')" class="bg-white/80 dark:bg-white/10 hover:bg-pink-100 text-xs font-bold px-3 py-2 rounded-xl shadow-sm border border-pink-200 flex items-center gap-1.5 transition">
+                        <span>📝</span> Journaling Tipis
+                    </button>
+                    <button onclick="triggerMascotReaction('Yuk rebahan sambil nonton drakor favorit tanpa merasa bersalah!')" class="bg-white/80 dark:bg-white/10 hover:bg-pink-100 text-xs font-bold px-3 py-2 rounded-xl shadow-sm border border-pink-200 flex items-center gap-1.5 transition">
+                        <span>🍿</span> Movie Therapy
+                    </button>
+                </div>
+            </div>
+        </section>
+
+
+        <section class="mb-8">
+            <div class="glass-card rounded-3xl p-5 flex items-center justify-between bg-gradient-to-r from-pink-200/50 via-purple-100/50 to-pink-200/50 border border-pink-300">
+                <div class="flex items-center gap-3">
+                    <div id="interactive-pet" onclick="pokePet()" class="text-5xl cursor-pointer select-none hover:scale-125 active:scale-90 transition transform">
+                        🐰
+                    </div>
+                    <div>
+                        <span class="bg-pink-500 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase">Tap Kelincinya!</span>
+                        <p id="pet-dialogue" class="font-cute font-bold text-sm text-gray-800 dark:text-gray-100 mt-0.5">"Puk-puk sayang... Aku di sini nemenin kamu kok!"</p>
+                    </div>
+                </div>
+                <div class="text-2xl animate-spin" style="animation-duration: 12s;">🌸</div>
+            </div>
+        </section>
+
+
+        <section class="mb-12">
+            <div class="glass-card rounded-3xl p-6 text-center border-2 border-pink-300 dark:border-pink-800 relative">
+                <div class="absolute -top-3 left-1/2 -translate-x-1/2 bg-pink-500 text-white font-cute font-bold text-xs px-4 py-1 rounded-full shadow">
+                    Laporan Nutrisi Ayang 🍱
+                </div>
+
+                <p class="text-xs text-gray-600 dark:text-gray-300 mt-2 mb-4">
+                    Jangan sampai telat makan! Lapor ke Ayang sekarang (Limit: <span id="wa-limit-txt" class="font-bold text-pink-600">2x</span> / hari)
+                </p>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="openWAModal('makan')" class="bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 active:scale-95 text-white font-cute font-bold py-3 px-4 rounded-2xl shadow-lg transition flex flex-col items-center justify-center gap-1">
+                        <span class="text-2xl">🍱</span>
+                        <span class="text-sm">Aku Mau Makan</span>
+                    </button>
+                    <button onclick="openWAModal('minum')" class="bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 active:scale-95 text-white font-cute font-bold py-3 px-4 rounded-2xl shadow-lg transition flex flex-col items-center justify-center gap-1">
+                        <span class="text-2xl">🥤</span>
+                        <span class="text-sm">Aku Mau Minum</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+
+        <section class="text-center py-6 px-4 glass-card rounded-3xl relative overflow-hidden bg-gradient-to-b from-pink-200/40 to-pink-300/60 dark:from-purple-900/40 dark:to-pink-900/40">
+            <div class="absolute top-0 left-1/2 -translate-x-1/2 w-full flex justify-center gap-8 text-2xl opacity-40 pointer-events-none">
+                <span class="animate-bounce" style="animation-delay: 0.2s;">💖</span>
+                <span class="animate-bounce" style="animation-delay: 0.5s;">🌸</span>
+                <span class="animate-bounce" style="animation-delay: 0.8s;">✨</span>
+            </div>
+            
+            <h2 class="font-cute text-2xl font-black text-pink-600 dark:text-pink-300 tracking-wider mb-3">
+                💖 SEMANGAT SAYANG 💖
+            </h2>
+            <p class="font-sans text-xs md:text-sm font-semibold text-gray-700 dark:text-pink-100 leading-relaxed max-w-xs mx-auto">
+                "Tubuhmu sedang bekerja luar biasa hari ini.<br>
+                Tidak apa-apa jika kamu merasa lelah.<br>
+                Istirahat yang cukup, minum air yang banyak, dan jangan lupa tersenyum.<br>
+                Kamu hebat, kuat, dan selalu berharga."
+            </p>
+        </section>
+
+    </main>
+
+
+    <div id="wa-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 hidden animate-fade-in">
+        <div class="glass-card bg-white dark:bg-darkmode-card w-full max-w-xs rounded-3xl p-6 shadow-2xl border-2 border-pink-400 transform transition-all">
+            <div class="text-center mb-4">
+                <span id="modal-icon" class="text-4xl block mb-1">🍱</span>
+                <h3 id="modal-title" class="font-cute font-bold text-lg text-gray-800 dark:text-pink-200">Mau konsumsi apa sayang?</h3>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 dark:text-gray-300 mb-1 uppercase">Nama Makanan / Minuman</label>
+                    <input type="text" id="wa-item-input" placeholder="Contoh: Sayur Sop & Ayam Bakar" class="w-full px-3 py-2 rounded-xl border border-pink-300 dark:border-gray-600 bg-white/50 dark:bg-black/30 text-xs focus:outline-none focus:ring-2 focus:ring-pink-500 text-gray-800 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 dark:text-gray-300 mb-1 uppercase">Catatan Tambahan (Opsional)</label>
+                    <textarea id="wa-note-input" rows="2" placeholder="Contoh: Udah minum obat kram juga kok ayang..." class="w-full px-3 py-2 rounded-xl border border-pink-300 dark:border-gray-600 bg-white/50 dark:bg-black/30 text-xs focus:outline-none focus:ring-2 focus:ring-pink-500 text-gray-800 dark:text-white"></textarea>
+                </div>
+            </div>
+
+            <div class="flex gap-2 mt-6">
+                <button onclick="closeWAModal()" class="w-1/2 py-2.5 rounded-xl bg-gray-200 dark:bg-gray-700 font-bold text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-300 transition">Batal</button>
+                <button onclick="processWASubmit()" class="w-1/2 py-2.5 rounded-xl bg-pink-500 hover:bg-pink-600 font-bold text-xs text-white shadow-md transition">Kirim ke WA 🚀</button>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        /* --- CONSTANTS & CONFIG --- */
+        const TARGET_WA_NUMBER = "6285947378868";
+        // Base Reference Date: 21 June 2026 (Day 1 of that cycle)
+        const BASE_DATE = new Date(2026, 5, 21); // Month is 0-indexed in JS (5 = June)
+        const CYCLE_LENGTH = 28;
+        const PERIOD_DURATION = 5;
+
+        // 100+ Base Quotes generator array
+        const baseQuoteTemplates = [
+            "Sayang, tubuhmu sedang bekerja keras hari ini. Jangan lupa istirahat ya",
+            "Kamu kuat, kamu hebat, dan semuanya akan baik-baik saja",
+            "Haid bukan kelemahan, melainkan tanda bahwa tubuhmu bekerja dengan sempurna",
+            "Peluk virtual paling hangat khusus untuk kamu hari ini",
+            "Jangan lupa minum air putih yang banyak ya, orang paling cantik sedunia",
+            "Kalo perutnya mulai keram, coba kompres pakai air hangat ya sayang",
+            "Hari ini porsinya untuk disayang dan dimanja, jangan terlalu memaksakan diri",
+            "Tarik napas yang dalam, buang perlahan... kamu sudah melakukan yang terbaik",
+            "Mood yang naik turun itu wajar banget sayang, jangan merasa bersalah ya",
+            "Coba dengerin lagu favoritmu sambil tiduran, you deserve this rest",
+            "Makan makanan yang manis dikit boleh kok untuk balikin mood kamu",
+            "Aku selalu bangga sama kamu, di fase apa pun kamu sedang berada",
+            "Rasa sakitnya pasti berlalu sayang, bertahan sebentar lagi ya",
+            "Kalau butuh temen cerita atau cuma mau mengeluh, ketik aja ke WA aku",
+            "Matikan sejenak isi kepala yang berisik, fokus ke kenyamanan tubuhmu dulu",
+            "Cantikmu gak luntur sama sekali walau lagi menahan nyeri kram",
+            "Semoga hari ini berjalan lembut dan ramah untuk fisikmu ya sayang",
+            "Jangan lupa bersyukur untuk hal-hal kecil hari ini, you are deeply loved",
+            "Badanmu butuh pemulihan, yuk malam ini janji tidur lebih awal",
+            "Setiap detiknya kamu berharga. Jangan biarkan hormon bikin kamu down ya",
+            "Kirim energi positif sebanyak-banyaknya lewat layar ini buat kamu",
+            "Gak apa-apa kalau hari ini produktivitasmu menurun, kesehatanmu yang utama",
+            "Minum teh hangat atau air jahe yuk biar perutnya terasa lebih lega",
+            "Kamu adalah pahlawan paling tangguh bagi tubuhmu sendiri hari ini",
+            "I love you today, tomorrow, and every single day in your cycle"
+        ];
+        const quoteSuffixes = [" 💖", " 🌷✨", " 🤗💕", " 🌸🥰"];
+        let generatedQuotesDB = [];
+
+        // Generate 100 quotes dynamically
+        baseQuoteTemplates.forEach(base => {
+            quoteSuffixes.forEach(suf => generatedQuotesDB.push(base + suf));
+        });
+
+
+        /* --- LIFETIME DATE & CYCLE ENGINE --- */
+        function getPerpetualCycleData(targetDate = new Date()) {
+            // Strip time for absolute day calculation
+            const base = new Date(BASE_DATE.getFullYear(), BASE_DATE.getMonth(), BASE_DATE.getDate());
+            const current = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate());
+            
+            const diffTime = current - base;
+            const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+            
+            // Normalize current cycle day strictly between 1 and 28 forever
+            let cycleDay = ((diffDays % CYCLE_LENGTH) + CYCLE_LENGTH) % CYCLE_LENGTH + 1;
+            let completedCycles = Math.floor(diffDays / CYCLE_LENGTH);
+            
+            // Start date of the CURRENT active cycle
+            let currentCycleStartDate = new Date(base.getTime() + (completedCycles * CYCLE_LENGTH * 86400000));
+
+            // Determine Phase & Normalcy
+            let phase = "";
+            let isNormal = true;
+            let badgeHTML = "";
+
+            if (cycleDay >= 1 && cycleDay <= PERIOD_DURATION) {
+                phase = "Menstruasi 🩸";
+                badgeHTML = `<span class="bg-rose-500 text-white px-2.5 py-0.5 rounded-full">Menstruasi 🩸</span>`;
+                isNormal = (cycleDay > 2); // Days 1-2 flagged for cramps warning
+            } else if (cycleDay >= 6 && cycleDay <= 11) {
+                phase = "Folikular 🌿";
+                badgeHTML = `<span class="bg-emerald-500 text-white px-2.5 py-0.5 rounded-full">Folikular 🌿</span>`;
+                isNormal = true;
+            } else if (cycleDay >= 12 && cycleDay <= 16) {
+                if (cycleDay === 14) {
+                    phase = "Ovulasi 🌸✨";
+                    badgeHTML = `<span class="bg-purple-600 text-white px-2.5 py-0.5 rounded-full animate-bounce">Puncak Ovulasi 🔥</span>`;
+                } else {
+                    phase = "Masa Subur 🌷";
+                    badgeHTML = `<span class="bg-pink-500 text-white px-2.5 py-0.5 rounded-full">Masa Subur 🌷</span>`;
+                }
+                isNormal = true;
+            } else {
+                phase = "Luteal (PMS) ☁️";
+                badgeHTML = `<span class="bg-sky-500 text-white px-2.5 py-0.5 rounded-full">Luteal ☁️</span>`;
+                isNormal = (cycleDay < 25); // Days 25-28 flagged for PMS attention
+            }
+
+            let statusHTML = isNormal 
+                ? `<span class="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 px-2 py-0.5 rounded-full">Normal ✅</span>`
+                : `<span class="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 px-2 py-0.5 rounded-full animate-pulse">Perlu Perhatian ⚠️</span>`;
+
+            return { cycleDay, phase, statusHTML, badgeHTML, isNormal, currentCycleStartDate };
+        }
+
+
+        /* --- INITIALIZE UI --- */
+        function renderApp() {
+            const today = new Date();
+            const cycleData = getPerpetualCycleData(today);
+
+            // 1. Set Header Dates
+            const dateOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+            document.getElementById('today-date-txt').innerText = today.toLocaleDateString('id-ID', dateOptions);
+            document.getElementById('cycle-day-number').innerText = cycleData.cycleDay;
+            document.getElementById('phase-name-txt').innerText = cycleData.phase;
+            document.getElementById('status-badge').innerHTML = cycleData.badgeHTML + cycleData.statusHTML;
+
+            // 2. Set Progress bar width
+            const progressPercent = Math.round((cycleData.cycleDay / CYCLE_LENGTH) * 100);
+            document.getElementById('cycle-progress-bar').style.width = `${progressPercent}%`;
+
+            // 3. Handle abnormal warnings
+            const warningCard = document.getElementById('warning-tips-card');
+            if (!cycleData.isNormal) {
+                warningCard.classList.remove('hidden');
+            } else {
+                warningCard.classList.add('hidden');
+            }
+
+            // 4. Trigger Ovulation Confetti
+            if (cycleData.cycleDay === 14) {
+                confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
+            }
+
+            // 5. Build Timeline strictly for current cycle
+            buildTimeline(cycleData.currentCycleStartDate, cycleData.cycleDay);
+
+            // 6. Set Daily Quote based on Day of Year
+            const dayOfYear = Math.floor((today - new Date(today.getFullYear(), 0, 0)) / 1000 / 60 / 60 / 24);
+            const quoteIdx = dayOfYear % generatedQuotesDB.length;
+            document.getElementById('daily-quote-txt').innerText = `"${generatedQuotesDB[quoteIdx]}"`;
+            document.getElementById('quote-number-indicator').innerText = `Pesan Harian #${quoteIdx + 1}`;
+
+            // 7. Render WhatsApp Limits
+            renderWALimitCount();
+
+            // Hide Loading screen smoothly
+            setTimeout(() => {
+                const loader = document.getElementById('loading-screen');
+                loader.style.opacity = '0';
+                setTimeout(() => loader.style.display = 'none', 700);
+            }, 1200);
+        }
+
+
+        /* --- TIMELINE BUILDER --- */
+        function buildTimeline(startDate, activeDay) {
+            const container = document.getElementById('timeline-container');
+            container.innerHTML = "";
+
+            for (let i = 1; i <= CYCLE_LENGTH; i++) {
+                // Calculate actual date for Day i
+                let dayDate = new Date(startDate.getTime() + ((i - 1) * 86400000));
+                let dayStr = dayDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+                
+                // Determine mini label
+                let icon = "☁️";
+                if (i <= PERIOD_DURATION) icon = "🩸";
+                else if (i >= 6 && i <= 11) icon = "🌿";
+                else if (i >= 12 && i <= 15) icon = (i === 14) ? "🌸✨" : "🌷";
+                else if (i === 28) icon = "⏳";
+
+                let isToday = (i === activeDay);
+
+                let cardHTML = `
+                    <div id="timeline-day-${i}" class="flex-shrink-0 w-20 py-3 px-2 rounded-2xl text-center transition-all duration-300 ${
+                        isToday 
+                            ? 'bg-gradient-to-b from-pink-500 to-rose-500 text-white shadow-xl scale-110 ring-4 ring-pink-300 dark:ring-pink-800 font-extrabold' 
+                            : 'bg-white/60 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 text-gray-700 dark:text-gray-300 border border-pink-200 dark:border-white/5'
+                    }">
+                        <p class="text-[10px] uppercase opacity-80">HARI ${i}</p>
+                        <p class="text-sm font-black mt-0.5">${dayStr}</p>
+                        <div class="text-base mt-1">${icon}</div>
+                        ${isToday ? '<span class="block text-[9px] mt-1 tracking-widest bg-white/20 rounded-full">TODAY</span>' : ''}
+                    </div>
+                `;
+                container.innerHTML += cardHTML;
+            }
+
+            // Auto scroll timeline to active day
+            setTimeout(() => {
+                const activeEl = document.getElementById(`timeline-day-${activeDay}`);
+                if (activeEl) {
+                    activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                }
+            }, 1500);
+        }
+
+
+        /* --- INTERACTIVE HELPERS --- */
+        function toggleExplain(id) {
+            const el = document.getElementById(id);
+            el.classList.toggle('hidden');
+        }
+
+        function rollRandomQuote() {
+            const randomIdx = Math.floor(Math.random() * generatedQuotesDB.length);
+            document.getElementById('daily-quote-txt').innerText = `"${generatedQuotesDB[randomIdx]}"`;
+            document.getElementById('quote-number-indicator').innerText = `Pesan Acak #${randomIdx + 1}`;
+        }
+
+        function triggerMascotReaction(txt) {
+            document.getElementById('pet-dialogue').innerText = `"${txt}"`;
+            const pet = document.getElementById('interactive-pet');
+            pet.classList.add('animate-bounce');
+            setTimeout(() => pet.classList.remove('animate-bounce'), 2000);
+        }
+
+        function pokePet() {
+            const ouchQuotes = [
+                "Aduh! Jangan kenceng-kenceng tapnya ayang~ 🐰",
+                "Hihihi geli tau! Yuk minum air putih dulu! 💧",
+                "Semangat sayangku! Badai kram ini pasti berlalu~ 🌈",
+                "Sini aku peluk virtual! *hugs* 🤗💖"
+            ];
+            const r = Math.floor(Math.random() * ouchQuotes.length);
+            triggerMascotReaction(ouchQuotes[r]);
+        }
+
+
+        /* --- FOOD CHECK-IN & WHATSAPP LOGIC --- */
+        let currentModalType = "";
+
+        function renderWALimitCount() {
+            const todayKey = new Date().toISOString().split('T')[0];
+            let savedDate = localStorage.getItem('flow_wa_date');
+            let count = parseInt(localStorage.getItem('flow_wa_count') || '0');
+
+            if (savedDate !== todayKey) {
+                // Reset limit for a new day
+                localStorage.setItem('flow_wa_date', todayKey);
+                localStorage.setItem('flow_wa_count', '0');
+                count = 0;
+            }
+
+            const sisa = Math.max(0, 1 - count);
+            document.getElementById('wa-limit-txt').innerText = `${sisa}x`;
+        }
+
+        function openWAModal(type) {
+            const todayKey = new Date().toISOString().split('T')[0];
+            let count = parseInt(localStorage.getItem('flow_wa_count') || '0');
+
+            if (count >= 2) {
+                alert("Sayangku, jatah lapor makan/minum ke Ayang hari ini udah habis (maksimal 1x sehari yaa). Besok lapor lagi ke Mas ya! 💖✨");
+                return;
+            }
+
+            currentModalType = type;
+            document.getElementById('modal-icon').innerText = type === 'makan' ? "🍱" : "🥤";
+            document.getElementById('modal-title').innerText = type === 'makan' ? "Mau makan apa sayang?" : "Mau minum apa cantik?";
+            document.getElementById('wa-modal').classList.remove('hidden');
+        }
+
+        function closeWAModal() {
+            document.getElementById('wa-modal').classList.add('hidden');
+            document.getElementById('wa-item-input').value = "";
+            document.getElementById('wa-note-input').value = "";
+        }
+
+        function processWASubmit() {
+            const item = document.getElementById('wa-item-input').value.trim();
+            const note = document.getElementById('wa-note-input').value.trim() || "Tidak ada catatan tambahan";
+
+            if (!item) {
+                alert("Diisi dulu dong mau konsumsi apa sayang~ 🥺");
+                return;
+            }
+
+            // Increment LocalStorage Count
+            let count = parseInt(localStorage.getItem('flow_wa_count') || '0');
+            localStorage.setItem('flow_wa_count', (count + 1).toString());
+            renderWALimitCount();
+
+            // Prepare WhatsApp Payload
+            const now = new Date();
+            const tglStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+            const jamStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+            const waMessage = `Halo 💖\nAku ingin konsumsi:\n*${item}*\n\nCatatan:\n_${note}_\n\nTanggal: ${tglStr}\nJam: ${jamStr}`;
+            const encodedText = encodeURIComponent(waMessage);
+            const waURL = `https://wa.me/${TARGET_WA_NUMBER}?text=${encodedText}`;
+
+            closeWAModal();
+            window.open(waURL, '_blank');
+        }
+
+
+        /* --- BACKGROUND PETALS GENERATOR --- */
+        function createPetals() {
+            const container = document.getElementById('petals-container');
+            const icons = ['🌸', '🌺', '💮', '✨', '💕'];
+            
+            for (let i = 0; i < 15; i++) {
+                let petal = document.createElement('div');
+                petal.className = 'petal text-xl md:text-2xl select-none';
+                petal.innerText = icons[Math.floor(Math.random() * icons.length)];
+                
+                // Randomize positions & fall speeds
+                petal.style.left = `${Math.random() * 100}vw`;
+                petal.style.animationDuration = `${8 + Math.random() * 10}s`;
+                petal.style.animationDelay = `${Math.random() * 5}s`;
+                
+                container.appendChild(petal);
+            }
+        }
+
+
+        /* --- SOOTHING WEB AUDIO API SYNTH (Offline BGM) --- */
+        let audioCtx = null;
+        let bgmInterval = null;
+        let isMusicPlaying = false;
+
+        function toggleMusic() {
+            const btn = document.getElementById('music-btn');
+            const icon = document.getElementById('music-icon');
+
+            if (isMusicPlaying) {
+                clearInterval(bgmInterval);
+                if (audioCtx) audioCtx.suspend();
+                isMusicPlaying = false;
+                icon.innerText = "🎵";
+                btn.classList.remove('ring-2', 'ring-pink-400', 'animate-pulse');
+                return;
+            }
+
+            // Init Audio Context
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            audioCtx.resume();
+            isMusicPlaying = true;
+            icon.innerText = "🎶";
+            btn.classList.add('ring-2', 'ring-pink-400', 'animate-pulse');
+
+            // Play gentle relaxing pentatonic chimes loop (C4, D4, E4, G4, A4)
+            const frequencies = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25];
+
+            const playSoftChime = (freq) => {
+                if (!isMusicPlaying) return;
+                let osc = audioCtx.createOscillator();
+                let gain = audioCtx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+                gain.gain.setValueAtTime(0.02, audioCtx.currentTime); // very soft
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 3.5);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start();
+                osc.stop(audioCtx.currentTime + 3.6);
+            };
+
+            bgmInterval = setInterval(() => {
+                let randomFreq = frequencies[Math.floor(Math.random() * frequencies.length)];
+                playSoftChime(randomFreq);
+            }, 2000);
+        }
+
+
+        /* --- DARK MODE TOGGLE --- */
+        function toggleDarkMode() {
+            document.documentElement.classList.toggle('dark');
+            const icon = document.getElementById('theme-icon');
+            if (document.documentElement.classList.contains('dark')) {
+                icon.className = 'fas fa-sun text-amber-300 text-lg';
+            } else {
+                icon.className = 'fas fa-moon text-pink-500 text-lg';
+            }
+        }
+
+
+        // Boot App on Load
+        window.onload = () => {
+            createPetals();
+            renderApp();
+            
+            // Check OS Dark mode preference
+            if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                document.documentElement.classList.add('dark');
+                document.getElementById('theme-icon').className = 'fas fa-sun text-amber-300 text-lg';
+            }
+        };
+    </script>
+</body>
+</html>
